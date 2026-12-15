@@ -1,0 +1,37 @@
+[package]
+name = "metric_trees-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description.workspace = true
+
+[lib]
+bench = false
+
+[dependencies]
+ndarray = "0.16"
+
+[dev-dependencies]
+divan = "0.1"
+
+[[bench]]
+name = "kdtree_bench"
+harness = false
+
+[[bench]]
+name = "dual_tree_bench"
+harness = false
+
+[[bench]]
+name = "covertree_bench"
+harness = false
+
+[[bench]]
+name = "quadtree_bench"
+harness = false
+
+[[bench]]
+name = "ordered_bench"
+harness = false

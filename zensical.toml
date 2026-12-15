@@ -1,0 +1,128 @@
+[project]
+site_name = "metric_trees"
+site_author = "Matt Piekenbrock"
+site_description = "Various spatial indexing trees for metric spaces backed by a Rust core."
+copyright = "Copyright &copy; 2026 Matt Piekenbrock"
+extra_css = [
+    "stylesheets/extra.css",
+    "https://unpkg.com/katex@0/dist/katex.min.css",
+]
+extra_javascript = [
+    "javascripts/katex.js",
+    "https://unpkg.com/katex@0/dist/katex.min.js",
+    "https://unpkg.com/katex@0/dist/contrib/auto-render.min.js",
+]
+repo_url = "https://github.com/peekxc/metric_trees"
+repo_name = "peekxc/metric_trees"
+nav = [
+    {"Home" = "index.md"},
+    {"Guides" = [
+        {"Comparison" = "guides/comparison.md"},
+        {"k-d Trees" = "guides/kdtree.md"},
+        {"Cover Trees" = "guides/covertree.md"},
+        {"Greedy Trees" = "guides/greedy_tree.md"},
+        {"Quadtrees" = "guides/quadtree.md"},
+        {"Spatial B-Trees" = "guides/btree.md"},
+        {"Segment Trees" = "guides/segment_tree.md"},
+        {"Interval Trees" = "guides/interval_tree.md"},
+        {"Metrics" = "guides/metrics.md"},
+        {"Dual-Tree" = "guides/dual_tree.md"},
+        {"EMST" = "guides/emst.md"},
+        {"Kernel Sums" = "guides/kernel_sums.md"},
+    ]},
+    {"Glossary" = "glossary.md"},
+    {"API" = [
+        {"Overview" = "api/index.md"},
+        {"k-d Tree" = "api/kdtree.md"},
+        {"Cover Tree" = "api/covertree.md"},
+        {"Greedy Tree" = "api/greedy_tree.md"},
+        {"QuadTree" = "api/quadtree.md"},
+        {"B-Tree" = "api/btree.md"},
+        {"Segment Tree" = "api/segment_tree.md"},
+        {"Metrics" = "api/metrics.md"},
+        {"Dual-Tree" = "api/dual_tree.md"},
+        {"EMST" = "api/emst.md"},
+        {"Types" = "api/types.md"},
+        {"Display" = "api/display.md"},
+        {"Utility" = "api/utility.md"},
+    ]},
+]
+
+[project.theme]
+variant = "modern"
+language = "en"
+features = [
+    "content.action.edit",
+    "content.action.view",
+    "content.code.annotate",
+    "content.code.copy",
+    "content.code.select",
+    "content.footnote.tooltips",
+    "content.tabs.link",
+    "content.tooltips",
+    "navigation.footer",
+    "navigation.indexes",
+    "navigation.instant",
+    "navigation.instant.prefetch",
+    "navigation.path",
+    "navigation.top",
+    "navigation.tracking",
+    "search.highlight",
+    "toc.follow",
+]
+palette.primary = "red"
+palette.accent = "red"
+
+[project.theme.font]
+text = "Inter"
+code = "JetBrains Mono"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+
+[project.markdown_extensions.toc]
+permalink = true
+
+[project.markdown_extensions.pymdownx]
+details = {}
+inlinehilite = {}
+snippets = {}
+superfences = {}
+tabbed.alternate_style = true
+highlight.use_pygments = true
+highlight.anchor_linenums = true
+highlight.line_spans = "__span"
+highlight.pygments_lang_class = true
+arithmatex.generic = true
+
+[project.extra]
+generator = false
+
+[project.plugins."markdown-exec"]
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+force_inspection = false
+docstring_style = "google"
+inherited_members = false
+show_source = false
+backlinks = false
+annotations_path = "source"
+show_signature_annotations = false
+show_signature_type_parameters = true
+separate_signature = false
+modernize_annotations = true
+signature_crossrefs = true
+docstring_section_style = "list"
+show_if_no_docstring = false
+show_labels = true
+show_root_full_path = true
+show_symbol_type_heading = false
+show_symbol_type_toc = true

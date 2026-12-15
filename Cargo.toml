@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/metric_trees-core",
+    "crates/metric_trees-py",
+    "crates/metric_trees-wasm",
+]
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["Matt Piekenbrock <matt.piekenbrock@gmail.com>"]
+repository = "https://github.com/peekxc/metric_trees"
+description = "Various spatial indexing trees for metric spaces backed by a Rust core."

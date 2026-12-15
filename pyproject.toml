@@ -1,0 +1,90 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "metric_trees"
+version = "0.1.0"
+description = "Various spatial indexing trees for metric spaces backed by a Rust core."
+readme = "README.md"
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+authors = [
+    { name = "Matt Piekenbrock", email = "matt.piekenbrock@gmail.com" },
+]
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.0"]
+license = { file = "LICENSE" }
+
+[project.urls]
+Homepage = "https://peekxc.github.io/metric_trees/"
+Documentation = "https://peekxc.github.io/metric_trees/"
+Repository = "https://github.com/peekxc/metric_trees"
+Issues = "https://github.com/peekxc/metric_trees/issues"
+
+[dependency-groups]
+test = ["pytest>=8", "coverage"]
+dev = [
+    "maturin>=1.7,<2.0",
+    "pytest>=8",
+    "coverage",
+    "ruff>=0.11",
+    "pyrefly>=0.40",
+    "import-linter",
+    "complexipy",
+    "radon",
+    "rust-just>=1.40",
+]
+docs = [
+    "zensical>=0.0.15,<0.1",
+    "mkdocstrings-python>=1.16",
+    "markdown-exec[ansi]>=1.9",
+]
+
+[tool.maturin]
+manifest-path = "crates/metric_trees-py/Cargo.toml"
+python-source = "src"
+module-name = "metric_trees._core"
+features = ["pyo3/extension-module"]
+strip = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["crates", "site", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyrefly]
+project-includes = ["src", "tests"]
+
+[tool.importlinter]
+root_package = "metric_trees"
+
+[[tool.importlinter.contracts]]
+name = "metric_trees module layered DAG"
+type = "layers"
+layers = [
+    "metric_trees.display",
+    "metric_trees.emst",
+    "metric_trees.dual_tree",
+    "metric_trees.kdtree | metric_trees.covertree | metric_trees.greedy_tree | metric_trees.quadtree | metric_trees.segment_tree | metric_trees.btree",
+    "metric_trees.metrics",
+    "metric_trees.types",
+    "metric_trees.utility",
+]

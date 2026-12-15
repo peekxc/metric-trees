@@ -1,0 +1,291 @@
+set shell := ["sh", "-euc"]
+set windows-shell := ["bash", "-euc"]
+set positional-arguments
+set ignore-comments
+
+proj_dir := env("UV_PROJECT", justfile_dir())
+venv := env("UV_PROJECT_ENVIRONMENT", proj_dir / ".venv")
+venv_bin := if os_family() == "windows" { venv / "Scripts" } else { venv / "bin" }
+path_sep := if os_family() == "windows" { ";" } else { ":" }
+export VIRTUAL_ENV := venv
+export UV_TOOL_DIR := env("UV_TOOL_DIR", if os_family() == "windows" { env("TEMP", ".") / "uv-tools" } else { "/tmp/uv-tools" })
+export PYTHONPATH := proj_dir / "src" + path_sep + proj_dir
+export PATH := venv_bin + path_sep + env("PATH")
+
+src := "src"
+
+# Run every quality gate (Rust + Python).
+[default]
+check: rust-check lint types imports complexity test
+
+# List project commands.
+help:
+    @just --list
+
+## 4-tier uv tool execution cascade (.venv -> PATH -> offline cache -> remote cache)
+[no-exit-message]
+probe tool *args:
+    @if command -v "$1" >/dev/null 2>&1; then \
+        "$@"; \
+    elif uv tool run --offline "$1" --version >/dev/null 2>&1; then \
+        uv tool run --offline "$@"; \
+    else \
+        uv tool run "$@"; \
+    fi
+
+# Install the package and all development/documentation tools.
+setup:
+    uv sync --all-groups
+
+# Install runtime and test dependencies without dev/docs tooling (for CI test matrix).
+setup-test:
+    uv sync --no-dev --group test --no-install-project
+
+# Compile and install the Rust PyO3 extension in-place for development.
+develop *args:
+    just probe maturin develop --release "$@"
+
+# Run Rust formatting and Clippy lints.
+rust-lint:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# Run pure-Rust unit tests for the independent core crate.
+rust-test *args:
+    cargo test -p metric_trees-core "$@"
+
+# Run pure-Rust divan microbenchmarks for the core crate.
+rust-bench *args:
+    cargo bench -p metric_trees-core -- "$@"
+
+# Run Python end-to-end benchmark scripts (with SciPy baseline available).
+bench script="benchmarks/bench_kdtree.py" *args:
+    uv run --no-project --with-editable . --with scipy python "{{script}}" {{args}}
+
+# Run all Rust checks (fmt, clippy, and core unit tests).
+rust-check: rust-lint rust-test
+    cargo check -p metric_trees-core -p metric_trees-wasm --target wasm32-unknown-unknown
+
+# Lint and format check.
+lint:
+    just probe ruff check .
+    just probe ruff format --check .
+
+# Auto-format Rust and Python sources.
+format:
+    cargo fmt --all
+    just probe ruff check --fix .
+    just probe ruff format .
+
+# Type-checking.
+types:
+    just probe pyrefly check
+
+# Acyclic module dependency check (configured in pyproject.toml).
+imports:
+    @out=$(just probe lint-imports 2>&1) || { printf '%s\n' "$out" | tail -n +12; exit 1; }; \
+    printf '%s\n' "$out" | tail -n +12
+
+# Cognitive complexity check.
+complexity:
+    just probe complexipy {{src}} --sort desc --failed --cache-dir .cache/complexipy
+
+# Raw line-count metrics.
+size:
+    @out=$(just probe radon raw {{src}} --summary 2>&1) || { printf '%s\n' "$out"; exit 1; }; \
+    printf '%s\n' "$out" | tail -n 12
+
+# Run pytest suite.
+test *args:
+    just probe pytest "$@"
+
+# Run pytest with coverage report.
+coverage:
+    just probe coverage run -m pytest
+    just probe coverage report --show-missing --skip-covered
+
+# Build source and wheel distributions.
+build *args:
+    uv build "$@"
+
+# Build the docs site statically.
+docs:
+    just probe zensical build --clean
+
+# Serve the docs with live reload (bound to all interfaces for devcontainer port forwarding).
+serve:
+    just probe zensical serve --dev-addr 0.0.0.0:8000
+
+## Release & distribution recipes
+
+# Verify package versions match across pyproject.toml, Cargo.toml, and optional JS package.json.
+version-check expected="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    uv run --no-project python - "$1" <<'PY'
+    import json, pathlib, sys, tomllib
+
+    expected = sys.argv[1].removeprefix("v")
+    versions = {
+        "pyproject.toml": tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"],
+        "Cargo.toml": tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"],
+    }
+    js_pkg = pathlib.Path("packages/metric_trees/package.json")
+    if js_pkg.exists():
+        versions["packages/metric_trees/package.json"] = json.loads(js_pkg.read_text())["version"]
+
+    if len(set(versions.values())) != 1:
+        sys.exit(f"Version mismatch across manifests: {versions}")
+    py_ver = versions["pyproject.toml"]
+    if expected and py_ver != expected:
+        sys.exit(f"Expected version {expected!r}, but manifests declare {py_ver!r}")
+    print(f"All package manifests match version {py_ver}")
+    PY
+
+# Validate built wheel and sdist metadata with twine.
+dist-check dir="dist":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shopt -s nullglob
+    files=("$1"/*.whl "$1"/*.tar.gz)
+    if [ "${#files[@]}" -eq 0 ]; then
+        echo "Error: no .whl or .tar.gz distributions found in '$1'" >&2
+        exit 1
+    fi
+    just probe twine check --strict "${files[@]}"
+
+# Smoke-test a built wheel or sdist in an isolated environment (verifies installed package, not src/).
+test-wheel artifact python="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unset VIRTUAL_ENV
+    py_args=()
+    if [ -n "${2:-}" ]; then
+        py_args=(--python "$2")
+    fi
+    PYTHONPATH="" uv run --isolated --no-project ${py_args[@]+"${py_args[@]}"} --with "$1" --with pytest \
+        python -c "import pathlib, metric_trees, metric_trees._core; p = pathlib.Path(metric_trees.__file__).resolve(); src = pathlib.Path('src').resolve(); assert not p.is_relative_to(src), f'Loaded from source tree: {p}'; print(f'Verified artifact: { metric_trees.__name__} { metric_trees.__version__} ({p})')"
+    PYTHONPATH="{{proj_dir}}" uv run --isolated --no-project ${py_args[@]+"${py_args[@]}"} --with "$1" --with pytest \
+        pytest tests
+
+# Verify versions and git cleanliness, create annotated tag v<version>, and push to trigger GitHub Release.
+release version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ver="${1#v}"
+    tag="v${ver}"
+    just version-check "$ver"
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "Error: working tree is not clean. Commit or stash changes before releasing." >&2
+        exit 1
+    fi
+    if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+        echo "Error: tag ${tag} already exists locally." >&2
+        exit 1
+    fi
+    git tag -a "$tag" -m "Release ${tag}"
+    git push origin "$tag"
+    echo "Pushed ${tag}. Monitor the GitHub Release workflow at https://github.com/peekxc/metric_trees/actions/workflows/release.yml"
+
+# Download and SHA256-verify wheels and sdist from a GitHub Release.
+download-release version dir="dist":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ver="${1#v}"
+    tag="v${ver}"
+    out="$2"
+    mkdir -p "$out"
+    if command -v gh >/dev/null 2>&1; then
+        gh release download "$tag" --pattern '*.whl' --pattern '*.tar.gz' --pattern 'SHA256SUMS.txt' --dir "$out" --clobber
+    else
+        uv run --no-project python - "$tag" "$out" <<'PY'
+    import json, pathlib, sys, urllib.request
+
+    tag, out_dir = sys.argv[1], pathlib.Path(sys.argv[2])
+    url = f"https://api.github.com/repos/peekxc/metric_trees/releases/tags/{tag}"
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "metric_trees-justfile"})
+    with urllib.request.urlopen(req) as resp:
+        release = json.loads(resp.read().decode())
+    assets = [
+        a for a in release.get("assets", [])
+        if a["name"].endswith((".whl", ".tar.gz")) or a["name"] == "SHA256SUMS.txt"
+    ]
+    if not assets:
+        sys.exit(f"No release artifacts found for tag {tag}")
+    for asset in assets:
+        dest = out_dir / asset["name"]
+        print(f"Downloading {asset['name']}...")
+        urllib.request.urlretrieve(asset["browser_download_url"], dest)
+    PY
+    fi
+    uv run --no-project python - "$out" <<'PY'
+    import hashlib, pathlib, sys
+
+    out_dir = pathlib.Path(sys.argv[1])
+    sums_file = out_dir / "SHA256SUMS.txt"
+    if not sums_file.exists():
+        sys.exit(f"Missing {sums_file}")
+    verified = set()
+    for line in sums_file.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        expected, name = line.split(None, 1)
+        name = name.lstrip("*")
+        target = out_dir / name
+        if not target.exists():
+            sys.exit(f"Missing artifact listed in SHA256SUMS.txt: {name}")
+        actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        if actual != expected:
+            sys.exit(f"Checksum mismatch for {name}: expected {expected}, got {actual}")
+        verified.add(name)
+    present = {p.name for p in out_dir.iterdir() if p.suffix == ".whl" or p.name.endswith(".tar.gz")}
+    if not verified or verified != present:
+        sys.exit(f"SHA256SUMS.txt coverage mismatch: verified={sorted(verified)}, present={sorted(present)}")
+    print(f"Verified SHA256 checksums for {len(verified)} artifacts in {sums_file}")
+    PY
+
+# Manually publish a GitHub Release to PyPI (or TestPyPI) via OIDC Trusted Publishing workflow.
+publish-pypi version target="pypi":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ver="${1#v}"
+    tag="v${ver}"
+    target="$2"
+    case "$target" in
+        pypi|testpypi) ;;
+        *) echo "Error: target must be 'pypi' or 'testpypi' (got '${target}')" >&2; exit 1 ;;
+    esac
+    if command -v gh >/dev/null 2>&1; then
+        gh workflow run publish-pypi.yml -f tag="$tag" -f target="$target"
+        echo "Triggered publish-pypi.yml for ${tag} -> ${target}."
+        echo "Track progress: https://github.com/peekxc/metric_trees/actions/workflows/publish-pypi.yml"
+    else
+        echo "GitHub CLI (gh) is not installed." >&2
+        echo "Either:" >&2
+        echo "  1. Install gh ('brew install gh && gh auth login') and re-run: just publish-pypi ${ver} ${target}" >&2
+        echo "  2. Dispatch manually in GitHub Actions: https://github.com/peekxc/metric_trees/actions/workflows/publish-pypi.yml" >&2
+        echo "  3. Publish locally from verified GitHub Release assets: just publish-pypi-local ${ver} ${target}" >&2
+        exit 1
+    fi
+
+# Manually publish a GitHub Release to TestPyPI via OIDC Trusted Publishing workflow.
+publish-testpypi version:
+    just publish-pypi "{{version}}" testpypi
+
+# Download verified GitHub Release artifacts and publish directly via uv publish (requires UV_PUBLISH_TOKEN).
+publish-pypi-local version target="pypi":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ver="${1#v}"
+    tag="v${ver}"
+    target="$2"
+    stage="dist/release-${tag}"
+    rm -rf "$stage"
+    just download-release "$ver" "$stage"
+    just dist-check "$stage"
+    case "$target" in
+        pypi) uv publish "$stage"/*.whl "$stage"/*.tar.gz ;;
+        testpypi) uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/ "$stage"/*.whl "$stage"/*.tar.gz ;;
+        *) echo "Error: target must be 'pypi' or 'testpypi' (got '${target}')" >&2; exit 1 ;;
+    esac
