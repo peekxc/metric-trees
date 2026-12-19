@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from metric_trees import QuadTree
+from spatial_trees import QuadTree
 
 
 def _time_ms(fn) -> float:

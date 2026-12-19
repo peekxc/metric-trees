@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from metric_trees import (
+from spatial_trees import (
     BTree,
     SpatialBTree,
     hilbert_decode,
@@ -65,9 +65,13 @@ def test_btree_bulk_load_mutations_and_order_statistics() -> None:
         # Range scans (single and batch).
         lows = np.array([-40.0, -5.0, 20.0, 60.0])
         highs = np.array([-10.0, 15.0, 45.0, 70.0])
-        indptr, b_keys, b_vals = bt.batch_range_scan(lows, highs)
+        res = bt.range_scan(lows, highs)
+        assert len(res) == 3
+        indptr, b_keys, b_vals = res
         for qi, (lo, hi) in enumerate(zip(lows.tolist(), highs.tolist(), strict=True)):
-            rk, rv = bt.range_scan(lo, hi)
+            scan = bt.range_scan(lo, hi)
+            assert len(scan) == 2
+            rk, rv = scan
             exp = [(ok, ov) for ok, ov in oracle if lo <= ok <= hi]
             assert list(zip(rk.tolist(), rv.tolist(), strict=True)) == exp
             s0, s1 = int(indptr[qi]), int(indptr[qi + 1])

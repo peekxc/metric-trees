@@ -14,7 +14,7 @@ import time
 
 import numpy as np
 
-from metric_trees import KdTree
+from spatial_trees import KdTree
 
 
 def _time_ms(fn) -> float:
@@ -24,7 +24,7 @@ def _time_ms(fn) -> float:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark metric_trees.KdTree")
+    parser = argparse.ArgumentParser(description="Benchmark spatial_trees.KdTree")
     parser.add_argument("--n", type=int, default=10_000, help="Number of reference points")
     parser.add_argument("--m", type=int, default=512, help="Number of query points")
     parser.add_argument("--d", type=int, default=3, help="Ambient dimension")
@@ -49,7 +49,7 @@ def main() -> None:
         t_knn = _time_ms(lambda: tree.query_knn(queries, k=args.k))
         t_rad = _time_ms(lambda: tree.query_radius(queries, radius=args.radius))
         print(
-            f"metric_trees.KdTree (n={args.n}, m={args.m}, d={args.d}): "
+            f"spatial_trees.KdTree (n={args.n}, m={args.m}, d={args.d}): "
             f"build={t_build:.2f}ms  knn(k={args.k})={t_knn:.2f}ms  "
             f"radius(r={args.radius})={t_rad:.2f}ms"
         )

@@ -146,33 +146,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "metric_trees-core"
-version = "0.1.0"
-dependencies = [
- "divan",
- "ndarray",
-]
-
-[[package]]
-name = "metric_trees-py"
-version = "0.1.0"
-dependencies = [
- "metric_trees-core",
- "ndarray",
- "numpy",
- "pyo3",
-]
-
-[[package]]
-name = "metric_trees-wasm"
-version = "0.1.0"
-dependencies = [
- "metric_trees-core",
- "ndarray",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "ndarray"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -367,6 +340,33 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "spatial_trees-core"
+version = "0.1.0"
+dependencies = [
+ "divan",
+ "ndarray",
+]
+
+[[package]]
+name = "spatial_trees-py"
+version = "0.1.0"
+dependencies = [
+ "ndarray",
+ "numpy",
+ "pyo3",
+ "spatial_trees-core",
+]
+
+[[package]]
+name = "spatial_trees-wasm"
+version = "0.1.0"
+dependencies = [
+ "ndarray",
+ "spatial_trees-core",
+ "wasm-bindgen",
+]
 
 [[package]]
 name = "syn"

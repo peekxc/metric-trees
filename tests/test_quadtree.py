@@ -7,20 +7,23 @@ import math
 import numpy as np
 import pytest
 
-from metric_trees import (
+from spatial_trees import (
     Cauchy,
     Gaussian,
     InverseDistance,
     InverseSquare,
+    Laplace,
     Logarithmic,
+    Matern32,
     QuadTree,
+    ScalarCauchy,
     dual_knn,
     dual_radius_graph,
-    emst,
-    prim_emst,
+    mst,
+    prim_mst,
 )
-from metric_trees.quadtree import KernelSpec
-from metric_trees.types import Points
+from spatial_trees.quadtree import KernelSpec
+from spatial_trees.types import Points
 
 
 def _rel_l2(approx: np.ndarray, exact: np.ndarray) -> float:
@@ -62,14 +65,14 @@ def test_quadtree_spatial_and_dual_tree_queries_match_oracles() -> None:
     )
     assert np.array_equal(got_box, exp_box)
 
-    # Dual-tree kNN, radius, and EMST through QuadTree match Prim oracle.
+    # Dual-tree kNN, radius, and MST through QuadTree match Prim oracle.
     qt_knn = dual_knn(tree, k=4, exclude_self=True)
     qt_rad = dual_radius_graph(tree, radius=2.5, exclude_self=True)
     assert qt_knn.indices.shape == (120, 4)
     assert qt_rad.num_rows == 120
-    qt_emst = emst(refs, tree="quadtree", leaf_size=6)
-    pr_emst = prim_emst(refs)
-    assert qt_emst.total_weight == pytest.approx(pr_emst.total_weight, abs=1e-10)
+    qt_mst = mst(refs, tree="quadtree", leaf_size=6)
+    pr_mst = prim_mst(refs)
+    assert qt_mst.total_weight == pytest.approx(pr_mst.total_weight, abs=1e-10)
 
 
 def test_barnes_hut_convergence_and_order2_accuracy() -> None:
@@ -84,11 +87,19 @@ def test_barnes_hut_convergence_and_order2_accuracy() -> None:
         Cauchy(bandwidth=2.5),
         Gaussian(bandwidth=2.5),
         Logarithmic(eps=0.25),
+        Laplace(bandwidth=2.5),
+        ScalarCauchy(bandwidth=2.5),
+        Matern32(bandwidth=2.5),
         "inverse_square",
         "gaussian",
+        "laplace",
+        "scalar_cauchy",
+        "matern32",
     )
+    no_self_skip = (Gaussian, Laplace, ScalarCauchy, Matern32)
+    no_self_names = {"gaussian", "laplace", "scalar_cauchy", "matern32"}
     for kernel in kernels:
-        ex_self = not isinstance(kernel, Gaussian) and kernel != "gaussian"
+        ex_self = not isinstance(kernel, no_self_skip) and kernel not in no_self_names
         exact = tree.barnes_hut(
             kernel=kernel,
             order=0,
@@ -116,6 +127,21 @@ def test_barnes_hut_convergence_and_order2_accuracy() -> None:
         )
         assert ord0.far_field_evals > 0
         assert _rel_l2(ord2.values, exact.values) < _rel_l2(ord0.values, exact.values)
+
+    # Exact formula check against vectorized NumPy for Laplace, ScalarCauchy, and Matern32.
+    h = 2.5
+    diff = pts[:, None, :] - pts[None, :, :]
+    r2 = np.sum(diff * diff, axis=2)
+    r = np.sqrt(r2)
+    s3 = math.sqrt(3.0) * r / h
+    expected_scalar = (
+        (Laplace(h), np.exp(-r / h) @ weights),
+        (ScalarCauchy(h), (1.0 / (1.0 + r2 / (h * h))) @ weights),
+        (Matern32(h), ((1.0 + s3) * np.exp(-s3)) @ weights),
+    )
+    for ker, exp_vec in expected_scalar:
+        got = tree.barnes_hut(kernel=ker, order=0, theta=0.0, exclude_self=False).values
+        assert np.allclose(got, exp_vec, atol=1e-11)
 
     # Monotonic convergence as theta -> 0.
     exact_sq = tree.barnes_hut(kernel=InverseSquare(eps=0.25), theta=0.0)

@@ -1,14 +1,16 @@
-# metric_trees
+# spatial-trees
 
-Various spatial indexing trees for metric spaces backed by a Rust core.
+Spatial, metric, and ordered indexing trees backed by a pure-Rust core.
 
 ## Workspace Layout
 
-- `crates/metric_trees-core` — standalone Rust crate (zero Python/FFI dependencies).
-- `crates/metric_trees-py` — PyO3 (`abi3-py312`) + `rust-numpy` extension exposing `metric_trees._core`.
-- `src/metric_trees` — typed Python API (`py.typed` and `_core.pyi`).
+- `crates/spatial_trees-core` — standalone pure-Rust crate (zero Python/FFI dependencies, `wasm32`-clean).
+- `crates/spatial_trees-py` — PyO3 (`abi3-py312`) + `rust-numpy` extension exposing `spatial_trees._core`.
+- `crates/spatial_trees-wasm` — `wasm-bindgen` WebAssembly bindings powering the interactive browser playground.
+- `src/spatial_trees` — typed Python API (`py.typed` and `_core.pyi`).
 - `tests` — Python unit and invariant test suite.
-- `docs` — Zensical documentation site with KaTeX math and executable examples.
+- `benchmarks` — Python and ecosystem benchmark scripts.
+- `docs` — Zensical documentation site with KaTeX math, executable figures, and live WASM playground.
 
 ## Development
 

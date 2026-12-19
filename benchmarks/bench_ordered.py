@@ -8,7 +8,7 @@ import time
 
 import numpy as np
 
-from metric_trees import BTree, IntervalTree, SegmentTree
+from spatial_trees import BTree, IntervalTree, SegmentTree
 
 
 def _time_ms(fn) -> float:
@@ -30,7 +30,7 @@ def main() -> None:
     ranges = np.column_stack((np.minimum(lo, hi), np.maximum(lo, hi) + 1))
 
     seg = SegmentTree(vals, op="sum")
-    t_seg = _time_ms(lambda: seg.query_batch(ranges))
+    t_seg = _time_ms(lambda: seg.query(ranges))
     t_np = _time_ms(lambda: [float(np.sum(vals[a:b])) for a, b in ranges])
     print(
         f"SegmentTree sum batch (n={args.n}, q={args.q}): {t_seg:.2f}ms vs NumPy loop {t_np:.2f}ms"
@@ -40,7 +40,7 @@ def main() -> None:
     ivs = np.column_stack((a, a + rng.uniform(0.1, 2.0, size=args.n)))
     probes = rng.uniform(0.0, 1000.0, size=args.q)
     itree = IntervalTree(ivs)
-    t_iv = _time_ms(lambda: itree.stab_batch(probes))
+    t_iv = _time_ms(lambda: itree.stab(probes))
     t_iv_np = _time_ms(
         lambda: [np.flatnonzero((ivs[:, 0] <= x) & (x <= ivs[:, 1])) for x in probes]
     )
@@ -53,7 +53,7 @@ def main() -> None:
     bt = BTree(keys, order=16)
     r_lo = rng.uniform(0.0, 990.0, size=args.q)
     r_hi = r_lo + rng.uniform(1.0, 10.0, size=args.q)
-    t_bt = _time_ms(lambda: bt.batch_range_scan(r_lo, r_hi))
+    t_bt = _time_ms(lambda: bt.range_scan(r_lo, r_hi))
     sorted_keys = np.sort(keys).tolist()
     t_bisect = _time_ms(
         lambda: [

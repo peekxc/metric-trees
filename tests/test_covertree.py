@@ -7,17 +7,17 @@ import math
 import numpy as np
 import pytest
 
-from metric_trees import (
+from spatial_trees import (
     CoverTree,
     KdTree,
     Minkowski,
     MutualReachability,
     dual_knn,
     dual_radius_graph,
-    emst,
+    mst,
 )
-from metric_trees.metrics import MetricSpec, normalize_cover_metric
-from metric_trees.types import Points
+from spatial_trees.metrics import MetricSpec, normalize_cover_metric
+from spatial_trees.types import Points
 
 
 def _pairwise_cover_dmat(a: Points, b: Points, metric: MetricSpec) -> Points:
@@ -64,7 +64,7 @@ def _kruskal_total_weight(dmat: Points) -> float:
     return total
 
 
-def test_covertree_queries_and_emst_across_metrics() -> None:
+def test_covertree_queries_and_mst_across_metrics() -> None:
     rng = np.random.default_rng(31)
     refs = rng.normal(size=(90, 4))
     queries = rng.normal(size=(20, 4))
@@ -99,20 +99,20 @@ def test_covertree_queries_and_emst_across_metrics() -> None:
                 assert np.array_equal(got_idx, e_idx)
                 assert np.allclose(got_dist, dmat_q[qi, e_idx], atol=1e-10)
 
-            # Dual-tree EMST on CoverTree matches Kruskal oracle.
+            # Dual-tree MST on CoverTree matches Kruskal oracle.
             dmat_rr = _pairwise_cover_dmat(refs, refs, metric)
             oracle_w = _kruskal_total_weight(dmat_rr)
-            res = emst(tree)
+            res = mst(tree)
             assert res.edges.shape == (refs.shape[0] - 1, 2)
             assert res.total_weight == pytest.approx(oracle_w, abs=1e-9)
 
-    # Auto-dispatch for cosine and MutualReachability via emst(pts, metric=...).
-    cos_res = emst(refs, metric="cosine")
+    # Auto-dispatch for cosine and MutualReachability via mst(pts, metric=...).
+    cos_res = mst(refs, metric="cosine")
     assert cos_res.total_weight == pytest.approx(
         _kruskal_total_weight(_pairwise_cover_dmat(refs, refs, "cosine")),
         abs=1e-9,
     )
-    mr_ct = emst(refs, metric=MutualReachability(k=4, base="cosine"), tree="covertree")
+    mr_ct = mst(refs, metric=MutualReachability(k=4, base="cosine"), tree="covertree")
     assert mr_ct.edges.shape == (refs.shape[0] - 1, 2)
 
 
@@ -147,8 +147,8 @@ def test_covertree_precomputed_and_dual_pruning_soundness() -> None:
     assert np.array_equal(rad_sq.indices, rad_cond.indices)
 
     oracle_w = _kruskal_total_weight(dmat)
-    assert emst(t_sq).total_weight == pytest.approx(oracle_w, abs=1e-9)
-    assert emst(t_cond).total_weight == pytest.approx(oracle_w, abs=1e-9)
+    assert mst(t_sq).total_weight == pytest.approx(oracle_w, abs=1e-9)
+    assert mst(t_cond).total_weight == pytest.approx(oracle_w, abs=1e-9)
 
 
 def test_covertree_dynamic_insert_remove_and_invariants() -> None:

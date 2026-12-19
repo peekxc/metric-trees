@@ -1,24 +1,33 @@
 # Glossary
 
-This glossary consolidates the shared mathematical definitions and symbol conventions used across the guides and API reference of `metric_trees`.
+--8<-- "docs/_includes/attribution.html"
+
+This glossary consolidates the shared mathematical definitions and symbol conventions used across the guides and API reference of `spatial_trees`.
 
 ## Symbols
 
 | Symbol | Meaning |
 |---|---|
-| $X$ | Reference point set indexed by zero-based labels $X \cong \{0, \dots, n - 1\}$ |
-| $Q$ | Query point set indexed by zero-based labels $Q \cong \{0, \dots, m - 1\}$ |
+| $X$ | Reference point set of size $n$ |
+| $Q$ | Query point set of size $m$ |
 | $n, m$ | Cardinalities $\lvert X \rvert$ and $\lvert Q \rvert$ |
 | $d$ | Ambient coordinate dimension when $X \subset \mathbb{R}^d$ |
+| $d_D$ | Intrinsic doubling dimension of a metric space $(X, d)$ |
 | $d(x, y)$ | Metric distance between points $x$ and $y$ |
 | $d_p(x, y)$ | Minkowski $L_p$ distance with order $p \ge 1$ |
+| $b$ | Geometric scale base ($b > 1$) of a cover tree |
 | $B(q, r)$ | Closed metric ball $\{ x \in X : d(q, x) \le r \}$ |
 | $N_k(q)$ | Ordered $k$-nearest neighbors of $q$ in $X$ |
 | $R$ | Axis-aligned bounding box (hyper-rectangle) enclosing a node's points |
+| $L_{\max}(R)$ | Longest side length of an axis-aligned bounding box $R$ |
+| $\rho_u$ | Enclosing ball radius of node $u$ around its representative center |
+| $s$ | Separation factor ($s > 0$) of a well-separated pair decomposition |
+| $t$ | Stretch factor ($t > 1$) of a geometric $t$-spanner ($t = (s+4)/(s-4)$) |
 | $c_k(x)$ | Core distance from $x$ to its $k$-th nearest point in $X$ (counting $x$) |
 | $d_{\text{mreach}, k}(x, y)$ | Mutual-reachability distance $\max\{c_k(x), c_k(y), d(x, y)\}$ |
 | $T^*$ | Minimum spanning tree over $(X, d)$ |
 | $w_x$ | Non-negative or signed scalar weight attached to point $x \in X$ |
+| $h$ | Positive bandwidth or length scale of a radial kernel |
 | $c_u$ | Weighted centroid of cell $u$: $W_u^{-1} \sum_{x \in X_u} w_x x$ |
 | $M_u$ | Symmetric second central moment matrix of cell $u$ |
 | $\theta$ | Barnes-Hut opening angle threshold $s_u / \lVert t - c_u \rVert_2 < \theta$ |
@@ -75,6 +84,21 @@ Greedy permutation { #greedy-permutation }
 
 Greedy tree { #greedy-tree }
 :   A $2n - 1$ node binary hereditary ball tree built by splitting each predecessor leaf along a greedy permutation, storing only a center point and exact covering ball radius per node.
+
+Fair split tree { #split-tree }
+:   A Callahan–Kosaraju binary tree built in worst-case $O(d n \log n)$ time by bisecting the longest side $L_{\max}(R(u))$ of each node's tight bounding box at its midpoint.
+
+Well-separated pair decomposition { #wspd }
+:   A partition $\mathcal{W} = \{(A_1, B_1), \dots, (A_m, B_m)\}$ of all unordered pairs of distinct-location points into $m = O(s^d n)$ pairs whose enclosing balls satisfy $d(c_A, c_B) \ge (s + 2)\max(\rho_A, \rho_B)$.
+
+Geometric $t$-spanner { #t-spanner }
+:   A sparse graph $G = (X, E)$ whose shortest-path distance satisfies $d_G(p, q) \le t \cdot d(p, q)$ for all $p, q \in X$; picking one representative edge per pair of an $s$-WSPD ($s > 4$) yields stretch $t = (s + 4) / (s - 4)$.
+
+Doubling dimension { #doubling-dimension }
+:   The smallest $d_D \ge 0$ such that every closed ball of radius $r$ in $(X, d)$ can be covered by at most $2^{d_D}$ balls of radius $r / 2$.
+
+Hilbert curve { #hilbert-curve }
+:   A locality-preserving space-filling curve mapping a $2^k \times 2^k$ integer grid onto a 1D index so consecutive keys always correspond to grid-adjacent cells.
 
 van Emde Boas layout { #veb-layout }
 :   A recursive cache-oblivious tree arena ordering that splits a tree of height $h$ at depth $\lfloor h / 2 \rfloor$ and packs the top subtree followed by each bottom subtree contiguously in memory.

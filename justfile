@@ -52,11 +52,11 @@ rust-lint:
 
 # Run pure-Rust unit tests for the independent core crate.
 rust-test *args:
-    cargo test -p metric_trees-core "$@"
+    cargo test -p spatial_trees-core "$@"
 
 # Run pure-Rust divan microbenchmarks for the core crate.
 rust-bench *args:
-    cargo bench -p metric_trees-core -- "$@"
+    cargo bench -p spatial_trees-core -- "$@"
 
 # Run Python end-to-end benchmark scripts (with SciPy baseline available).
 bench script="benchmarks/bench_kdtree.py" *args:
@@ -64,7 +64,14 @@ bench script="benchmarks/bench_kdtree.py" *args:
 
 # Run all Rust checks (fmt, clippy, and core unit tests).
 rust-check: rust-lint rust-test
-    cargo check -p metric_trees-core -p metric_trees-wasm --target wasm32-unknown-unknown
+    cargo check -p spatial_trees-core -p spatial_trees-wasm --target wasm32-unknown-unknown
+
+# Build the size-optimized WebAssembly package and report raw/gzipped sizes.
+wasm-build out="docs/assets/wasm":
+    cargo build -p spatial_trees-wasm --target wasm32-unknown-unknown --profile wasm-release
+    mkdir -p "{{out}}"
+    wasm-bindgen target/wasm32-unknown-unknown/wasm-release/spatial_trees_wasm.wasm --target web --out-dir "{{out}}"
+    python3 -c "import gzip, pathlib; p = pathlib.Path('{{out}}/spatial_trees_wasm_bg.wasm').read_bytes(); print(f'WASM _bg.wasm: {len(p)/1024:.1f} KB raw | {len(gzip.compress(p, 9))/1024:.1f} KB gzip')"
 
 # Lint and format check.
 lint:
@@ -108,8 +115,9 @@ coverage:
 build *args:
     uv build "$@"
 
-# Build the docs site statically.
+# Build the docs site statically (auto-builds WASM bundle if not yet present).
 docs:
+    @if [ ! -f docs/assets/wasm/spatial_trees_wasm_bg.wasm ]; then just wasm-build docs/assets/wasm; fi
     just probe zensical build --clean
 
 # Serve the docs with live reload (bound to all interfaces for devcontainer port forwarding).
@@ -130,9 +138,9 @@ version-check expected="":
         "pyproject.toml": tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"],
         "Cargo.toml": tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"],
     }
-    js_pkg = pathlib.Path("packages/metric_trees/package.json")
+    js_pkg = pathlib.Path("packages/spatial_trees/package.json")
     if js_pkg.exists():
-        versions["packages/metric_trees/package.json"] = json.loads(js_pkg.read_text())["version"]
+        versions["packages/spatial_trees/package.json"] = json.loads(js_pkg.read_text())["version"]
 
     if len(set(versions.values())) != 1:
         sys.exit(f"Version mismatch across manifests: {versions}")
@@ -164,7 +172,7 @@ test-wheel artifact python="":
         py_args=(--python "$2")
     fi
     PYTHONPATH="" uv run --isolated --no-project ${py_args[@]+"${py_args[@]}"} --with "$1" --with pytest \
-        python -c "import pathlib, metric_trees, metric_trees._core; p = pathlib.Path(metric_trees.__file__).resolve(); src = pathlib.Path('src').resolve(); assert not p.is_relative_to(src), f'Loaded from source tree: {p}'; print(f'Verified artifact: { metric_trees.__name__} { metric_trees.__version__} ({p})')"
+        python -c "import pathlib, spatial_trees, spatial_trees._core; p = pathlib.Path(spatial_trees.__file__).resolve(); src = pathlib.Path('src').resolve(); assert not p.is_relative_to(src), f'Loaded from source tree: {p}'; print(f'Verified artifact: { spatial_trees.__name__} { spatial_trees.__version__} ({p})')"
     PYTHONPATH="{{proj_dir}}" uv run --isolated --no-project ${py_args[@]+"${py_args[@]}"} --with "$1" --with pytest \
         pytest tests
 
@@ -185,7 +193,7 @@ release version:
     fi
     git tag -a "$tag" -m "Release ${tag}"
     git push origin "$tag"
-    echo "Pushed ${tag}. Monitor the GitHub Release workflow at https://github.com/peekxc/metric_trees/actions/workflows/release.yml"
+    echo "Pushed ${tag}. Monitor the GitHub Release workflow at https://github.com/peekxc/spatial-trees/actions/workflows/release.yml"
 
 # Download and SHA256-verify wheels and sdist from a GitHub Release.
 download-release version dir="dist":
@@ -202,8 +210,8 @@ download-release version dir="dist":
     import json, pathlib, sys, urllib.request
 
     tag, out_dir = sys.argv[1], pathlib.Path(sys.argv[2])
-    url = f"https://api.github.com/repos/peekxc/metric_trees/releases/tags/{tag}"
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "metric_trees-justfile"})
+    url = f"https://api.github.com/repos/peekxc/spatial-trees/releases/tags/{tag}"
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "spatial-trees-justfile"})
     with urllib.request.urlopen(req) as resp:
         release = json.loads(resp.read().decode())
     assets = [
@@ -259,12 +267,12 @@ publish-pypi version target="pypi":
     if command -v gh >/dev/null 2>&1; then
         gh workflow run publish-pypi.yml -f tag="$tag" -f target="$target"
         echo "Triggered publish-pypi.yml for ${tag} -> ${target}."
-        echo "Track progress: https://github.com/peekxc/metric_trees/actions/workflows/publish-pypi.yml"
+        echo "Track progress: https://github.com/peekxc/spatial-trees/actions/workflows/publish-pypi.yml"
     else
         echo "GitHub CLI (gh) is not installed." >&2
         echo "Either:" >&2
         echo "  1. Install gh ('brew install gh && gh auth login') and re-run: just publish-pypi ${ver} ${target}" >&2
-        echo "  2. Dispatch manually in GitHub Actions: https://github.com/peekxc/metric_trees/actions/workflows/publish-pypi.yml" >&2
+        echo "  2. Dispatch manually in GitHub Actions: https://github.com/peekxc/spatial-trees/actions/workflows/publish-pypi.yml" >&2
         echo "  3. Publish locally from verified GitHub Release assets: just publish-pypi-local ${ver} ${target}" >&2
         exit 1
     fi

@@ -1,6 +1,8 @@
 # $k$-d Trees
 
-A [$k$-d tree](https://en.wikipedia.org/wiki/K-d_tree) is a binary space-partitioning tree over a point set $X \subset \mathbb{R}^d$ indexed by $X \cong \{0, \dots, n - 1\}$. Each internal node splits its subset of points with an axis-aligned hyperplane $x_j = c$ into two disjoint children, storing the tight [axis-aligned bounding box](../glossary.md#aabb) enclosing every descendant:
+--8<-- "docs/_includes/attribution.html"
+
+A [$k$-d tree](https://en.wikipedia.org/wiki/K-d_tree) is a binary space-partitioning tree over a point set $X \subset \mathbb{R}^d$. Each internal node splits its subset of points with an axis-aligned hyperplane $x_j = c$ into two disjoint children, storing the tight [axis-aligned bounding box](../glossary.md#aabb) enclosing every descendant:
 
 $$
 R(u) = \prod_{j=0}^{d-1} \left[\min_{x \in X_u} x_j,\; \max_{x \in X_u} x_j\right].
@@ -10,11 +12,11 @@ Because $L_p$ distances decompose across coordinates, a query can prune any subt
 
 ## Building and querying
 
-Construct a [KdTree][metric_trees.kdtree.KdTree] from any two-dimensional numeric array; integer and single-precision inputs are normalized cleanly to `float64`.
+Construct a [KdTree][spatial_trees.kdtree.KdTree] from any two-dimensional numeric array; integer and single-precision inputs are normalized cleanly to `float64`.
 
 ```python exec="on" source="material-block" session="kd"
 import numpy as np
-from metric_trees import KdTree
+from spatial_trees import KdTree
 
 rng = np.random.default_rng(11)
 points = rng.normal(size=(36, 2))
@@ -22,7 +24,7 @@ tree = KdTree(points, leaf_size=4)
 tree
 ```
 
-Fixed-neighborhood queries return a [KnnResult][metric_trees.types.KnnResult] containing dense `(m, k)` arrays of reference indices and exact distances sorted from nearest to farthest.
+Fixed-neighborhood queries return a [KnnResult][spatial_trees.types.KnnResult] containing dense `(m, k)` arrays of reference indices and exact distances sorted from nearest to farthest.
 
 ```python exec="on" source="material-block" session="kd"
 queries = np.array([[0.0, 0.0], [1.5, -1.0]])
@@ -31,7 +33,7 @@ print("indices:\n", knn.indices)
 print("distances:\n", np.round(knn.distances, 3))
 ```
 
-Closed-ball queries return a [RadiusGraph][metric_trees.types.RadiusGraph] in compressed sparse row format, exposing per-query neighbor slices through `row`.
+Closed-ball queries return a [RadiusGraph][spatial_trees.types.RadiusGraph] in compressed sparse row format, exposing per-query neighbor slices through `row`.
 
 ```python exec="on" source="material-block" session="kd"
 graph = tree.query_radius(queries, radius=1.0)
@@ -40,12 +42,10 @@ for qi in range(graph.num_rows):
     print(f"query {qi}: {len(idx)} neighbors")
 ```
 
-## Visual inspection
-
-Calling [to_svg][metric_trees.display.to_svg] renders both the planar axis-aligned partition and the binary node hierarchy (colored by split axis with leaf point counts). Inside Jupyter notebooks, `metric_trees` registers this HTML renderer automatically when IPython is active.
+The diagram below shows the resulting planar axis-aligned partition alongside its binary split hierarchy, colored by split axis with leaf point counts.
 
 ```python exec="on" html="1" session="kd"
-from metric_trees import to_svg  # markdown-exec: hide
+from spatial_trees import to_svg  # markdown-exec: hide
 
 print(to_svg(tree, width=720, height=300))
 ```
@@ -58,7 +58,7 @@ Two splitting rules are supported: `"sliding_midpoint"` (the default) and `"medi
 
     ```python exec="on" source="material-block" session="kd-split"
     import numpy as np
-    from metric_trees import KdTree
+    from spatial_trees import KdTree
 
     rng = np.random.default_rng(3)
     clustered = np.vstack(
@@ -92,11 +92,12 @@ $$
 
 | Name | Operation | Function |
 |---|---|---|
-| Construct | Build index over $X \subset \mathbb{R}^d$ | [KdTree][metric_trees.kdtree.KdTree] |
-| $k$-nearest neighbors | Compute $N_k(q)$ for each query row | [KdTree.query_knn][metric_trees.kdtree.KdTree.query_knn] |
-| Radius search | Compute $B(q, r)$ as a CSR graph | [KdTree.query_radius][metric_trees.kdtree.KdTree.query_radius] |
-| Structure export | Export node topology and AABBs | [KdTree.structure][metric_trees.kdtree.KdTree.structure] |
-| SVG rendering | Render partition and hierarchy diagram | [to_svg][metric_trees.display.to_svg] |
+| Construct | Build index over $X \subset \mathbb{R}^d$ | [KdTree][spatial_trees.kdtree.KdTree] |
+| $k$-nearest neighbors | Compute exact or $(1+\varepsilon)$-approx $N_k(q)$ | [KdTree.query_knn][spatial_trees.kdtree.KdTree.query_knn] |
+| Radius search / count | Compute $B(q, r)$ as a CSR graph or count | [KdTree.query_radius][spatial_trees.kdtree.KdTree.query_radius], [KdTree.count_radius][spatial_trees.kdtree.KdTree.count_radius] |
+| Box range search | Return sorted indices in $[l, u] \subset \mathbb{R}^d$ | [KdTree.query_box][spatial_trees.kdtree.KdTree.query_box] |
+| Arena compaction | Reorder nodes into DFS, BFS, or vEB layout | [KdTree.compact][spatial_trees.kdtree.KdTree.compact] |
+| Structure export | Export node topology and AABBs | [KdTree.structure][spatial_trees.kdtree.KdTree.structure] |
 
 [^1]: Maneewongvatana, S., & Mount, D. M. (1999). *It's okay to be skinny, if your friends are fat*. CGC Workshop on Computational Geometry.
 [^2]: Bentley, J. L. (1975). *Multidimensional binary search trees used for associative searching*. Communications of the ACM, 18(9), 509–517.

@@ -1,21 +1,23 @@
 # Spatial B-Trees
 
-A **spatial B-tree** indexes a dynamic planar point set $X \subset \mathbb{R}^2$ ($X \cong \{0, \dots, n - 1\}$) by quantizing coordinates onto a $32$-bit integer grid $(q_x, q_y)$ via a bit-interleaved [Z-order (Morton) curve](https://en.wikipedia.org/wiki/Z-order_curve) and storing the resulting $64$-bit keys inside a cache-conscious [B-tree](https://en.wikipedia.org/wiki/B-tree) of branching order $B = 2t$ ($t \ge 2$):
+--8<-- "docs/_includes/attribution.html"
+
+A **spatial B-tree** indexes a dynamic planar point set $X \subset \mathbb{R}^2$ by quantizing coordinates onto a $32$-bit integer grid $(q_x, q_y)$ via a bit-interleaved [Z-order (Morton) curve](https://en.wikipedia.org/wiki/Z-order_curve) and storing the resulting $64$-bit keys inside a cache-conscious [B-tree](https://en.wikipedia.org/wiki/B-tree) of branching order $B = 2t$ ($t \ge 2$):
 
 $$
 z(q_x, q_y) = \sum_{b=0}^{31} \bigl( q_{x,b} \, 2^{2b} + q_{y,b} \, 2^{2b+1} \bigr), \qquad
 t - 1 \le k_u \le 2t - 1.
 $$
 
-Because $z(q_x, q_y)$ is coordinate-wise monotone and every non-root B-tree node remains between half-full and full across arbitrary updates, [SpatialBTree][metric_trees.btree.SpatialBTree] supports $O(\log_B n)$ streaming insertions and removals alongside exact axis-aligned box range queries via Morton sub-box decomposition and contiguous key scans.
+Because $z(q_x, q_y)$ is coordinate-wise monotone and every non-root B-tree node remains between half-full and full across arbitrary updates, [SpatialBTree][spatial_trees.btree.SpatialBTree] supports $O(\log_B n)$ streaming insertions and removals alongside exact axis-aligned box range queries via Morton sub-box decomposition and contiguous key scans.
 
 ## Streaming updates and box range queries
 
-Construct a [SpatialBTree][metric_trees.btree.SpatialBTree] over initial planar coordinates (bulk-loaded bottom-up in $O(n)$ time after sorting), insert or remove points dynamically, and answer exact rectangular queries with `query_box`.
+Construct a [SpatialBTree][spatial_trees.btree.SpatialBTree] over initial planar coordinates (bulk-loaded bottom-up in $O(n)$ time after sorting), insert or remove points dynamically, and answer exact rectangular queries with `query_box`.
 
 ```python exec="on" source="material-block" session="sbt"
 import numpy as np
-from metric_trees import SpatialBTree
+from spatial_trees import SpatialBTree
 
 rng = np.random.default_rng(14)
 pts = rng.uniform(0.0, 10.0, size=(120, 2))
@@ -34,7 +36,7 @@ print(f"active={len(sbt)}, added_id={added_id}, removed={removed}, box hits={len
 The figure below traces the Morton Z-order traversal across the active points, highlights the query rectangle $[3.0, 7.0] \times [3.5, 7.0]$, and marks the exact points returned by `query_box`.
 
 ```python exec="on" html="1" session="sbt"
-from metric_trees import morton_encode  # markdown-exec: hide
+from spatial_trees import morton_encode  # markdown-exec: hide
 
 live_pts = np.vstack((pts, [[4.2, 5.1]]))  # markdown-exec: hide
 mask = np.ones(len(live_pts), dtype=bool)  # markdown-exec: hide
@@ -79,12 +81,12 @@ print(svg)  # markdown-exec: hide
 ```
 
 ??? info "Comparison with static spatial trees"
-    Use [SpatialBTree][metric_trees.btree.SpatialBTree] when planar points arrive and
+    Use [SpatialBTree][spatial_trees.btree.SpatialBTree] when planar points arrive and
     depart dynamically and your primary workload is exact rectangular range filtering over
-    a known domain. Prefer [KdTree](kdtree.md), [QuadTree](quadtree.md),
-    [CoverTree](covertree.md), or [GreedyTree](greedy_tree.md) for static point clouds or
-    metric queries ($k$-NN, radius graphs, Dual-Tree Borůvka EMST, and Barnes-Hut kernel
-    sums).
+    a known domain. Prefer [KdTree](kdtree.md), [SplitTree](split_tree.md),
+    [QuadTree](quadtree.md), [CoverTree](covertree.md), or [GreedyTree](greedy_tree.md)
+    for static point clouds or metric queries ($k$-NN, radius graphs, WSPD, MST, and
+    Barnes-Hut kernel sums).
 
 ## Space-filling curve encoders
 
@@ -94,7 +96,7 @@ The compiled 2D/3D Morton and 2D [Hilbert curve](https://en.wikipedia.org/wiki/H
 
     ```python exec="on" source="material-block" session="sfc"
     import numpy as np
-    from metric_trees import morton_decode, morton_encode
+    from spatial_trees import morton_decode, morton_encode
 
     grid = np.array([[0, 0], [1, 0], [0, 1], [3, 5]], dtype=np.uint32)
     codes = morton_encode(grid)
@@ -105,7 +107,7 @@ The compiled 2D/3D Morton and 2D [Hilbert curve](https://en.wikipedia.org/wiki/H
 === "Hilbert (2D)"
 
     ```python exec="on" source="material-block" session="sfc"
-    from metric_trees import hilbert_decode, hilbert_encode
+    from spatial_trees import hilbert_decode, hilbert_encode
 
     h_codes = hilbert_encode(grid, bits=8)
     print("2D Hilbert codes:", h_codes)
@@ -114,11 +116,11 @@ The compiled 2D/3D Morton and 2D [Hilbert curve](https://en.wikipedia.org/wiki/H
 
 ## Underlying 1D order-statistic B-tree
 
-[BTree][metric_trees.btree.BTree] exposes the underlying arena-allocated 1D B-tree augmented with exact `subtree_size` counts at every node, supporting $O(\log_B n)$ `rank`, `select` ($\operatorname{select}(\operatorname{rank}(x)) = x$ for unique keys), `predecessor`, `successor`, and batch `range_scan`.
+[BTree][spatial_trees.btree.BTree] exposes the underlying arena-allocated 1D B-tree augmented with exact `subtree_size` counts at every node, supporting $O(\log_B n)$ `rank`, `select` ($\operatorname{select}(\operatorname{rank}(x)) = x$ for unique keys), `predecessor`, `successor`, and batch `range_scan`.
 
 ```python exec="on" source="material-block" session="bt1d"
 import numpy as np
-from metric_trees import BTree
+from spatial_trees import BTree
 
 rng = np.random.default_rng(17)
 bt = BTree(np.round(rng.uniform(-20.0, 20.0, size=100), 2), order=12)
@@ -132,9 +134,9 @@ print(f"rank(3.14)={rk}, select(rk)={bt.select(rk)}, count in [-2, 2]={len(keys_
 
 | Name | Operation | Function |
 |---|---|---|
-| Dynamic 2D spatial index | Stream inserts/removals and exact box range queries | [SpatialBTree][metric_trees.btree.SpatialBTree] |
-| Box range scan | Return active point IDs inside $[l, u] \subset \mathbb{R}^2$ | [SpatialBTree.query_box][metric_trees.btree.SpatialBTree.query_box] |
-| Morton keys | Encode and decode 2D/3D bit-interleaved Z-order keys | [morton_encode][metric_trees.btree.morton_encode] |
-| Hilbert keys | Encode and decode 2D Hilbert curve positions | [hilbert_encode][metric_trees.btree.hilbert_encode] |
-| 1D order-statistic B-tree | Bulk-load and mutate 1D keys with `rank` and `select` | [BTree][metric_trees.btree.BTree] |
-| Batch range scan | Evaluate multiple 1D key windows $[l_i, h_i]$ in CSR form | [BTree.batch_range_scan][metric_trees.btree.BTree.batch_range_scan] |
+| Dynamic 2D spatial index | Stream single or batch inserts/removals | [SpatialBTree][spatial_trees.btree.SpatialBTree], [SpatialBTree.insert][spatial_trees.btree.SpatialBTree.insert] |
+| Box range scan | Return active IDs inside one or many boxes $[l, u] \subset \mathbb{R}^2$ | [SpatialBTree.query_box][spatial_trees.btree.SpatialBTree.query_box] |
+| Morton keys | Encode and decode 2D/3D bit-interleaved Z-order keys | [morton_encode][spatial_trees.btree.morton_encode] |
+| Hilbert keys | Encode and decode 2D Hilbert curve positions | [hilbert_encode][spatial_trees.btree.hilbert_encode] |
+| 1D order-statistic B-tree | Bulk-load, mutate, index by rank (`bt[i:j]`), and count ranges | [BTree][spatial_trees.btree.BTree], [BTree.count_range][spatial_trees.btree.BTree.count_range] |
+| Range scan | Evaluate one or many 1D key windows $[l, h]$ | [BTree.range_scan][spatial_trees.btree.BTree.range_scan] |

@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from metric_trees import CoverTree, GreedyTree, KdTree
+from spatial_trees import CoverTree, GreedyTree, KdTree
 
 
 def _time_ms(fn) -> float:

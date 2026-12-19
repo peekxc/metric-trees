@@ -1,7 +1,7 @@
 [project]
-site_name = "metric_trees"
+site_name = "spatial-trees"
 site_author = "Matt Piekenbrock"
-site_description = "Various spatial indexing trees for metric spaces backed by a Rust core."
+site_description = "Spatial, metric, and ordered indexing trees backed by a pure-Rust core."
 copyright = "Copyright &copy; 2026 Matt Piekenbrock"
 extra_css = [
     "stylesheets/extra.css",
@@ -12,8 +12,8 @@ extra_javascript = [
     "https://unpkg.com/katex@0/dist/katex.min.js",
     "https://unpkg.com/katex@0/dist/contrib/auto-render.min.js",
 ]
-repo_url = "https://github.com/peekxc/metric_trees"
-repo_name = "peekxc/metric_trees"
+repo_url = "https://github.com/peekxc/spatial-trees"
+repo_name = "peekxc/spatial-trees"
 nav = [
     {"Home" = "index.md"},
     {"Guides" = [
@@ -21,14 +21,24 @@ nav = [
         {"k-d Trees" = "guides/kdtree.md"},
         {"Cover Trees" = "guides/covertree.md"},
         {"Greedy Trees" = "guides/greedy_tree.md"},
+        {"Split Trees" = "guides/split_tree.md"},
         {"Quadtrees" = "guides/quadtree.md"},
         {"Spatial B-Trees" = "guides/btree.md"},
         {"Segment Trees" = "guides/segment_tree.md"},
         {"Interval Trees" = "guides/interval_tree.md"},
         {"Metrics" = "guides/metrics.md"},
+        {"Nearest Neighbors" = "guides/nearest_neighbors.md"},
         {"Dual-Tree" = "guides/dual_tree.md"},
-        {"EMST" = "guides/emst.md"},
+        {"WSPD" = "guides/wspd.md"},
+        {"MST" = "guides/mst.md"},
         {"Kernel Sums" = "guides/kernel_sums.md"},
+    ]},
+    {"Benchmarks" = [
+        {"Overview" = "benchmarks/index.md"},
+        {"Proximity Search" = "benchmarks/proximity.md"},
+        {"Spanning Trees (MST)" = "benchmarks/mst.md"},
+        {"Kernel Sums" = "benchmarks/kernel_sums.md"},
+        {"Ordered & Interval" = "benchmarks/ordered.md"},
     ]},
     {"Glossary" = "glossary.md"},
     {"API" = [
@@ -36,16 +46,19 @@ nav = [
         {"k-d Tree" = "api/kdtree.md"},
         {"Cover Tree" = "api/covertree.md"},
         {"Greedy Tree" = "api/greedy_tree.md"},
+        {"Split Tree" = "api/split_tree.md"},
         {"QuadTree" = "api/quadtree.md"},
         {"B-Tree" = "api/btree.md"},
         {"Segment Tree" = "api/segment_tree.md"},
         {"Metrics" = "api/metrics.md"},
         {"Dual-Tree" = "api/dual_tree.md"},
-        {"EMST" = "api/emst.md"},
+        {"WSPD" = "api/wspd.md"},
+        {"MST" = "api/mst.md"},
         {"Types" = "api/types.md"},
         {"Display" = "api/display.md"},
         {"Utility" = "api/utility.md"},
     ]},
+    {"Playground" = "playground.md"},
 ]
 
 [project.theme]

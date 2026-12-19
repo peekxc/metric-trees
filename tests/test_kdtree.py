@@ -8,9 +8,9 @@ import math
 import numpy as np
 import pytest
 
-from metric_trees import KdTree, Minkowski
-from metric_trees.metrics import MetricSpec, normalize_lp_metric
-from metric_trees.types import Points, SplitRuleName
+from spatial_trees import KdTree, Minkowski
+from spatial_trees.metrics import MetricSpec, normalize_lp_metric
+from spatial_trees.types import Points, SplitRuleName
 
 
 def _pairwise_distances(refs: Points, queries: Points, metric: MetricSpec) -> Points:

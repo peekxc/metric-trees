@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/metric_trees-core",
-    "crates/metric_trees-py",
-    "crates/metric_trees-wasm",
+    "crates/spatial_trees-core",
+    "crates/spatial_trees-py",
+    "crates/spatial_trees-wasm",
 ]
 
 [profile.wasm-release]
@@ -19,5 +19,5 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 authors = ["Matt Piekenbrock <matt.piekenbrock@gmail.com>"]
-repository = "https://github.com/peekxc/metric_trees"
-description = "Various spatial indexing trees for metric spaces backed by a Rust core."
+repository = "https://github.com/peekxc/spatial-trees"
+description = "Spatial, metric, and ordered indexing trees backed by a pure-Rust core."

@@ -3,9 +3,9 @@ requires = ["maturin>=1.7,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "metric_trees"
+name = "spatial-trees"
 version = "0.1.0"
-description = "Various spatial indexing trees for metric spaces backed by a Rust core."
+description = "Spatial, metric, and ordered indexing trees backed by a pure-Rust core."
 readme = "README.md"
 classifiers = [
     "Intended Audience :: Science/Research",
@@ -27,10 +27,10 @@ dependencies = ["numpy>=2.0"]
 license = { file = "LICENSE" }
 
 [project.urls]
-Homepage = "https://peekxc.github.io/metric_trees/"
-Documentation = "https://peekxc.github.io/metric_trees/"
-Repository = "https://github.com/peekxc/metric_trees"
-Issues = "https://github.com/peekxc/metric_trees/issues"
+Homepage = "https://peekxc.github.io/spatial-trees/"
+Documentation = "https://peekxc.github.io/spatial-trees/"
+Repository = "https://github.com/peekxc/spatial-trees"
+Issues = "https://github.com/peekxc/spatial-trees/issues"
 
 [dependency-groups]
 test = ["pytest>=8", "coverage"]
@@ -52,9 +52,9 @@ docs = [
 ]
 
 [tool.maturin]
-manifest-path = "crates/metric_trees-py/Cargo.toml"
+manifest-path = "crates/spatial_trees-py/Cargo.toml"
 python-source = "src"
-module-name = "metric_trees._core"
+module-name = "spatial_trees._core"
 features = ["pyo3/extension-module"]
 strip = true
 
@@ -74,17 +74,18 @@ select = ["E", "F", "I", "UP", "B"]
 project-includes = ["src", "tests"]
 
 [tool.importlinter]
-root_package = "metric_trees"
+root_package = "spatial_trees"
 
 [[tool.importlinter.contracts]]
-name = "metric_trees module layered DAG"
+name = "spatial_trees module layered DAG"
 type = "layers"
 layers = [
-    "metric_trees.display",
-    "metric_trees.emst",
-    "metric_trees.dual_tree",
-    "metric_trees.kdtree | metric_trees.covertree | metric_trees.greedy_tree | metric_trees.quadtree | metric_trees.segment_tree | metric_trees.btree",
-    "metric_trees.metrics",
-    "metric_trees.types",
-    "metric_trees.utility",
+    "spatial_trees.display",
+    "spatial_trees.wspd",
+    "spatial_trees.mst",
+    "spatial_trees.dual_tree",
+    "spatial_trees.kdtree | spatial_trees.covertree | spatial_trees.greedy_tree | spatial_trees.split_tree | spatial_trees.quadtree | spatial_trees.segment_tree | spatial_trees.btree",
+    "spatial_trees.metrics",
+    "spatial_trees.types",
+    "spatial_trees.utility",
 ]

@@ -1,8 +1,8 @@
-# AGENTS.md — `metric_trees`
+# AGENTS.md — `spatial_trees`
 
 ## Project Intent
 
-`metric_trees` is a foundational Layer-0 spatial and metric indexing library backed by a pure-Rust core (`crates/metric_trees-core`) with zero-copy Python/NumPy bindings (`crates/metric_trees-py`) and WebAssembly support (`crates/metric_trees-wasm`).
+`spatial_trees` is a foundational Layer-0 spatial and metric indexing library backed by a pure-Rust core (`crates/spatial_trees-core`) with zero-copy Python/NumPy bindings (`crates/spatial_trees-py`) and WebAssembly support (`crates/spatial_trees-wasm`).
 
 It serves as the geometric and spatial-indexing bedrock for downstream topological, clustering, and graph-layout packages (`covers`, `clustertree`, `morse`, `mapper`, `graph-embed`, `ph-dynamic`). Its central thesis is to unify **cache-friendly arena-allocated trees**, a **generic dual-tree traversal engine**, **fast exact EMST (Dual-Tree Borůvka)**, and **1D/ordered interval trees** under one clean, composable, mathematically verified API.
 
@@ -11,15 +11,15 @@ It serves as the geometric and spatial-indexing bedrock for downstream topologic
 ## Workspace & Tooling Conventions
 
 - **Decoupled Rust Core, WASM, & Pythonic Surface**:
-  - `crates/metric_trees-core`: Pure-Rust (Edition 2024) data structures and algorithms with zero Python/FFI dependencies (`ndarray` views). **Must compile cleanly to `wasm32-unknown-unknown`** (no unconditional OS threads, filesystem I/O, or platform-only crates; gate any optional `rayon` parallelism behind a non-WASM Cargo feature).
-  - `crates/metric_trees-py`: PyO3 (`abi3-py312`) + `rust-numpy` extension compiled to `metric_trees._core`. Release the GIL (`py.detach(...)`) during heavy tree construction and dual-tree traversals.
-  - `crates/metric_trees-wasm`: `wasm-bindgen` bindings exposing core spatial structures and traversals to JS/WebGL/browser visualizations.
-  - `src/metric_trees/`: Typed Python API surface (`py.typed` and `_core.pyi`), returning canonical NumPy arrays and CSR tuples (`indptr`, `indices`, `data`) rather than opaque wrapper objects.
-  - `src/metric_trees/utility.py`: Centralized `ensure(condition, message, *, exc=ValueError)` precondition helper.
+  - `crates/spatial_trees-core`: Pure-Rust (Edition 2024) data structures and algorithms with zero Python/FFI dependencies (`ndarray` views). **Must compile cleanly to `wasm32-unknown-unknown`** (no unconditional OS threads, filesystem I/O, or platform-only crates; gate any optional `rayon` parallelism behind a non-WASM Cargo feature).
+  - `crates/spatial_trees-py`: PyO3 (`abi3-py312`) + `rust-numpy` extension compiled to `spatial_trees._core`. Release the GIL (`py.detach(...)`) during heavy tree construction and dual-tree traversals.
+  - `crates/spatial_trees-wasm`: `wasm-bindgen` bindings exposing core spatial structures and traversals to JS/WebGL/browser visualizations.
+  - `src/spatial_trees/`: Typed Python API surface (`py.typed` and `_core.pyi`), returning canonical NumPy arrays and CSR tuples (`indptr`, `indices`, `data`) rather than opaque wrapper objects.
+  - `src/spatial_trees/utility.py`: Centralized `ensure(condition, message, *, exc=ValueError)` precondition helper.
 - **Layered Module DAG**: Enforced via `import-linter` in `pyproject.toml`. Update `[[tool.importlinter.contracts]]` as new Python modules are added so imports remain strictly acyclic.
 - **Coding & Documentation Standards**: Follow [.agents/rules/coding-conventions.md](.agents/rules/coding-conventions.md) and [.agents/rules/documentation-guides.md](.agents/rules/documentation-guides.md):
   - Never delete or truncate existing comments, mathematical derivations, references, or docstrings.
-  - Validate mathematical invariants in `tests/` and `crates/metric_trees-core` using standard Python loops (never `@pytest.mark.parametrize`, custom pytest fixtures, or implementation-specific mocks).
+  - Validate mathematical invariants in `tests/` and `crates/spatial_trees-core` using standard Python loops (never `@pytest.mark.parametrize`, custom pytest fixtures, or implementation-specific mocks).
   - Run all quality gates, builds, and docs exclusively via standalone `just` recipes (`just check`, `just rust-check`, `just develop`, `just test`, `just lint`, `just types`, `just imports`, `just complexity`, `just coverage`, `just docs`) without `&&` chaining.
 
 ---
@@ -108,19 +108,19 @@ It serves as the geometric and spatial-indexing bedrock for downstream topologic
 
 Keep both the Rust crate and Python package strictly acyclic (lower layers never import higher layers):
 
-### Rust Core (`crates/metric_trees-core/src/`)
+### Rust Core (`crates/spatial_trees-core/src/`)
 1. **Layer 0 (Primitives)**: `types.rs`, `metrics.rs`, `bounds.rs`, `dsu.rs`, `veb.rs` (vEB index permutation helper)
 2. **Layer 1 (Tree Traits & Concrete Trees)**: `tree.rs` (`MetricTree` trait), `kdtree.rs`, `covertree.rs`, `quadtree.rs`, `segment_tree.rs`, `btree.rs`
 3. **Layer 2 (Dual-Tree Engine & Algorithms)**: `dual_tree/mod.rs`, `dual_tree/traverser.rs`, `dual_tree/knn.rs`, `dual_tree/radius.rs`, `dual_tree/emst.rs`, `dual_tree/barnes_hut.rs`
 
-### Python Surface (`src/metric_trees/`) — Update `pyproject.toml` `import-linter` layers to match
+### Python Surface (`src/spatial_trees/`) — Update `pyproject.toml` `import-linter` layers to match
 ```toml
 layers = [
-    "metric_trees.emst",
-    "metric_trees.dual_tree",
-    "metric_trees.kdtree | metric_trees.covertree | metric_trees.quadtree | metric_trees.segment_tree | metric_trees.btree",
-    "metric_trees.types",
-    "metric_trees.utility",
+    "spatial_trees.emst",
+    "spatial_trees.dual_tree",
+    "spatial_trees.kdtree | spatial_trees.covertree | spatial_trees.quadtree | spatial_trees.segment_tree | spatial_trees.btree",
+    "spatial_trees.types",
+    "spatial_trees.utility",
 ]
 ```
 
@@ -145,8 +145,8 @@ When designing data structures or verifying domain conventions, you may inspect 
 Build incrementally; every phase must pass `just check` (Rust fmt, Clippy `-D warnings`, core tests, `wasm32-unknown-unknown` check, Ruff, Pyrefly, `import-linter`, `complexipy`, pytest) before starting the next:
 
 1. **Phase 1 — Core Primitives & `KdTree`**:
-   - Implement `types`, `metrics`, `bounds`, `dsu`, `MetricTree` trait, and `KdTree` (sliding-midpoint + median split) in `metric_trees-core`.
-   - Expose `KdTree` (`query_knn`, `query_radius`) in `metric_trees-py` and `src/metric_trees/kdtree.py`.
+   - Implement `types`, `metrics`, `bounds`, `dsu`, `MetricTree` trait, and `KdTree` (sliding-midpoint + median split) in `spatial_trees-core`.
+   - Expose `KdTree` (`query_knn`, `query_radius`) in `spatial_trees-py` and `src/spatial_trees/kdtree.py`.
    - Add brute-force $O(n^2)$ oracle tests + degenerate-input tests ($n \in \{0, 1, 2\}$, duplicates, collinear, $d \in \{1, 2, 3, 8\}$).
 2. **Phase 2 — Generic Dual-Tree Engine & Fast EMST**:
    - Implement `dual_tree` (`DualTreeRule`, DFS + Best-First traversers, monochromatic/bichromatic `knn`, `radius_graph` returning CSR, and **Dual-Tree Borůvka EMST** + mutual-reachability EMST).
@@ -163,13 +163,13 @@ Build incrementally; every phase must pass `just check` (Rust fmt, Clippy `-D wa
    - Verify against naive linear scan oracles over randomized operation sequences.
 6. **Phase 6 — vEB Compaction, WASM Bindings, Benchmarks, & Docs**:
    - Add $O(n)$ vEB contiguous arena compaction pass for static `KdTree`/`CoverTree` and benchmark dual-tree EMST/k-NN speedup.
-   - Expose core trees in `crates/metric_trees-wasm` and author mathematical family guides in `docs/` per `.agents/rules/documentation-guides.md`.
+   - Expose core trees in `crates/spatial_trees-wasm` and author mathematical family guides in `docs/` per `.agents/rules/documentation-guides.md`.
 
 ---
 
 ## Required Mathematical & Algorithmic Invariant Tests
 
-Always verify invariants using standard Python loops (no `@pytest.mark.parametrize`) and Rust unit tests (`cargo test -p metric_trees-core`):
+Always verify invariants using standard Python loops (no `@pytest.mark.parametrize`) and Rust unit tests (`cargo test -p spatial_trees-core`):
 
 - **Exactness Against Brute-Force Oracle**: For $n \le 250$, `kNN`, `radius_graph`, and `emst` across `KdTree`, `CoverTree`, and `QuadTree` must match naive $O(n^2)$ results identically (distances within `1e-12`, valid tie-breaking for equidistant points).
 - **Pruning Soundness**: Dual-tree traversals must produce identical outputs with pruning enabled vs. disabled, while strictly reducing base-case distance evaluations on structured/clustered inputs.

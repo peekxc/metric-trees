@@ -1,6 +1,8 @@
 # B-Trees and Space-Filling Curves
 
-::: metric_trees.btree
+--8<-- "docs/_includes/attribution.html"
+
+::: spatial_trees.btree
     options:
       members_order: source
       show_root_heading: true

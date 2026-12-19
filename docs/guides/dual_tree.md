@@ -1,12 +1,14 @@
 # Dual-Tree Search
 
+--8<-- "docs/_includes/attribution.html"
+
 A **dual-tree traversal** evaluates a pairwise geometric query between a query set $Q$ and a reference set $X$ by simultaneously traversing a query tree $T_Q$ and a reference tree $T_X$[^1]. Rather than querying each point $q \in Q$ independently, the traverser scores pairs of nodes $(u, v) \in T_Q \times T_X$ using exact inter-node distance bounds:
 
 $$
 d_{\min}(u, v) \le d(q, x) \le d_{\max}(u, v) \qquad \forall\, q \in Q_u,\; x \in X_v.
 $$
 
-Following Curtin, March, Ram, Anderson, Gray, and Isbell[^1], any dual-tree algorithm factors into four orthogonal components—**tree pair**, **metric bounds**, **traversal order**, and **pruning rule**—so a single engine runs $k$-NN, fixed-radius graphs, and Dual-Tree Borůvka EMST uniformly across `KdTree`, `CoverTree`, `GreedyTree`, and `QuadTree`.
+Following Curtin, March, Ram, Anderson, Gray, and Isbell[^1], any dual-tree algorithm factors into four orthogonal components—**tree pair**, **metric bounds**, **traversal order**, and **pruning rule**—so a single engine runs $k$-NN, fixed-radius graphs, and Dual-Tree Borůvka MST uniformly across `KdTree`, `SplitTree`, `CoverTree`, `GreedyTree`, and `QuadTree`.
 
 ## Orthogonal dual-tree architecture
 
@@ -46,14 +48,16 @@ svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 276" width="74
   <path d="M 50 138 Q 108 164 166 138" fill="none" stroke="#6c5ce7" stroke-width="1.5" stroke-dasharray="3,2"/>
   <text x="109" y="164" font-size="8.5" font-weight="600" fill="#6c5ce7" text-anchor="middle">[d_min(u,v), d_max(u,v)]</text>
   <!-- Supported trees chips -->
-  <rect x="26" y="178" width="78" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="65" y="191" font-size="9" fill="#334155" text-anchor="middle">KdTree</text>
-  <rect x="112" y="178" width="78" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="151" y="191" font-size="9" fill="#334155" text-anchor="middle">CoverTree</text>
-  <rect x="26" y="204" width="78" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="65" y="217" font-size="9" fill="#334155" text-anchor="middle">GreedyTree</text>
-  <rect x="112" y="204" width="78" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="151" y="217" font-size="9" fill="#334155" text-anchor="middle">QuadTree</text>
+  <rect x="24" y="176" width="52" height="19" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="50" y="189" font-size="8.5" fill="#334155" text-anchor="middle">KdTree</text>
+  <rect x="82" y="176" width="56" height="19" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="110" y="189" font-size="8.5" fill="#334155" text-anchor="middle">SplitTree</text>
+  <rect x="144" y="176" width="50" height="19" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="169" y="189" font-size="8.5" fill="#334155" text-anchor="middle">Quad</text>
+  <rect x="34" y="202" width="72" height="19" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="70" y="215" font-size="8.5" fill="#334155" text-anchor="middle">CoverTree</text>
+  <rect x="114" y="202" width="72" height="19" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="150" y="215" font-size="8.5" fill="#334155" text-anchor="middle">GreedyTree</text>
   <text x="109" y="246" font-size="8.5" fill="#64748b" text-anchor="middle">Any MetricTree + TreeMetric</text>
 
   <!-- Arrow 1 -> 2 -->
@@ -105,7 +109,7 @@ svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 276" width="74
   <text x="524" y="173" font-size="8.5" fill="#64748b">Prune d_min &gt; r; bulk-accept d_max &lt;= r</text>
 
   <rect x="514" y="198" width="196" height="46" rx="5" fill="#ffffff" stroke="#d63031" stroke-width="1.2"/>
-  <text x="524" y="215" font-size="9.5" font-weight="600" fill="#0f172a">Dual-Tree Boruvka EMST</text>
+  <text x="524" y="215" font-size="9.5" font-weight="600" fill="#0f172a">Dual-Tree Boruvka MST</text>
   <text x="524" y="229" font-size="8.5" fill="#64748b">Prune same DSU comp or d_min &gt;= e_max(u)</text>
 </svg>"""  # markdown-exec: hide
 print(svg)  # markdown-exec: hide
@@ -113,11 +117,11 @@ print(svg)  # markdown-exec: hide
 
 ## Monochromatic and bichromatic queries
 
-Pass a single tree to [dual_knn][metric_trees.dual_tree.dual_knn] for monochromatic all-$k$-nearest neighbors, or pass both a query tree and a reference tree for bichromatic search.
+Pass a single tree to [dual_knn][spatial_trees.dual_tree.dual_knn] for monochromatic all-$k$-nearest neighbors, or pass both a query tree and a reference tree for bichromatic search.
 
 ```python exec="on" source="material-block" session="dt"
 import numpy as np
-from metric_trees import KdTree, dual_knn
+from spatial_trees import KdTree, dual_knn
 
 rng = np.random.default_rng(12)
 pts = np.vstack(
@@ -131,10 +135,10 @@ knn = dual_knn(tree, k=4, exclude_self=True)
 print("shape:", knn.indices.shape, "stats:", knn.stats)
 ```
 
-Dual-tree radius graphs accept fully contained subtree pairs ($d_{\max}(u, v) \le r$) directly and return a canonical [RadiusGraph][metric_trees.types.RadiusGraph] in compressed sparse row format.
+Dual-tree radius graphs accept fully contained subtree pairs ($d_{\max}(u, v) \le r$) directly and return a canonical [RadiusGraph][spatial_trees.types.RadiusGraph] in compressed sparse row format.
 
 ```python exec="on" source="material-block" session="dt"
-from metric_trees import dual_radius_graph
+from spatial_trees import dual_radius_graph
 
 graph = dual_radius_graph(tree, radius=0.85, exclude_self=True)
 print(f"nnz={graph.nnz}, base_cases={graph.stats.base_cases}, prunes={graph.stats.prunes}")
@@ -148,7 +152,7 @@ Three pluggable traversal orders operate on the exact same trees and pruning rul
 
     ```python exec="on" source="material-block" session="dt-order"
     import numpy as np
-    from metric_trees import KdTree, dual_knn
+    from spatial_trees import KdTree, dual_knn
 
     rng = np.random.default_rng(5)
     cloud = np.vstack(
@@ -180,8 +184,8 @@ Three pluggable traversal orders operate on the exact same trees and pruning rul
 
 | Name | Operation | Function |
 |---|---|---|
-| Dual-tree $k$-NN | Compute all-$k$-NN or bichromatic $k$-NN | [dual_knn][metric_trees.dual_tree.dual_knn] |
-| Dual-tree radius graph | Compute closed-ball CSR graph $B(q, r)$ | [dual_radius_graph][metric_trees.dual_tree.dual_radius_graph] |
-| Diagnostics | Inspect base-case and pruning counts | [TraversalStats][metric_trees.types.TraversalStats] |
+| Dual-tree $k$-NN | Compute all-$k$-NN or bichromatic $k$-NN | [dual_knn][spatial_trees.dual_tree.dual_knn] |
+| Dual-tree radius graph | Compute closed-ball CSR graph $B(q, r)$ | [dual_radius_graph][spatial_trees.dual_tree.dual_radius_graph] |
+| Diagnostics | Inspect base-case and pruning counts | [TraversalStats][spatial_trees.types.TraversalStats] |
 
 [^1]: Curtin, R. R., March, W. B., Ram, P., Anderson, D. V., Gray, A. G., & Isbell, C. L. (2013). *Tree-independent dual-tree algorithms*. Proceedings of the 30th International Conference on Machine Learning (ICML).

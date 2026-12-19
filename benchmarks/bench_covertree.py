@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from metric_trees import CoverTree, KdTree
+from spatial_trees import CoverTree, KdTree
 
 
 def _time_ms(fn) -> float:
@@ -44,11 +44,11 @@ def main() -> None:
     t_kd_knn = _time_ms(lambda: kd_box[0].query_knn(queries, k=args.k))
 
     print(
-        f"metric_trees.CoverTree (n={args.n}, m={args.m}, d={args.d}): "
+        f"spatial_trees.CoverTree (n={args.n}, m={args.m}, d={args.d}): "
         f"build={t_ct_build:.2f}ms  knn(k={args.k})={t_ct_knn:.2f}ms"
     )
     print(
-        f"metric_trees.KdTree    (n={args.n}, m={args.m}, d={args.d}): "
+        f"spatial_trees.KdTree    (n={args.n}, m={args.m}, d={args.d}): "
         f"build={t_kd_build:.2f}ms  knn(k={args.k})={t_kd_knn:.2f}ms"
     )
 

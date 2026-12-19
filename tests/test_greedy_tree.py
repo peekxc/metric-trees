@@ -5,17 +5,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from metric_trees import (
+from spatial_trees import (
     GreedyTree,
     KdTree,
     Minkowski,
     dual_knn,
     dual_radius_graph,
-    emst,
     greedy_permutation,
-    prim_emst,
+    mst,
+    prim_mst,
 )
-from metric_trees.types import LayoutName
+from spatial_trees.types import LayoutName
 
 
 def test_greedy_permutation_and_tree_match_oracles() -> None:
@@ -64,14 +64,14 @@ def test_greedy_permutation_and_tree_match_oracles() -> None:
     r_cut = float(gt.permutation.radii[11])
     assert gt.net_at_radius(r_cut).shape[0] >= 12
 
-    # Dual-tree kNN, radius, and EMST on GreedyTree match Prim oracle.
+    # Dual-tree kNN, radius, and MST on GreedyTree match Prim oracle.
     d_knn = dual_knn(gt, k=4, exclude_self=True)
     d_rad = dual_radius_graph(gt, radius=3.5, exclude_self=True)
     assert d_knn.indices.shape == (90, 4)
     assert d_rad.num_rows == 90
-    gt_emst = emst(refs, tree="greedytree")
-    pr_emst = prim_emst(refs)
-    assert gt_emst.total_weight == pytest.approx(pr_emst.total_weight, abs=1e-10)
+    gt_mst = mst(refs, tree="greedytree")
+    pr_mst = prim_mst(refs)
+    assert gt_mst.total_weight == pytest.approx(pr_mst.total_weight, abs=1e-10)
 
 
 def test_greedy_tree_non_euclidean_precomputed_and_kdtree_veb() -> None:
@@ -84,7 +84,7 @@ def test_greedy_tree_non_euclidean_precomputed_and_kdtree_veb() -> None:
         tree.verify_invariants()
         assert tree.query_knn(queries, k=3).indices.shape == (15, 3)
 
-    # Precomputed square and condensed matrices + dual-tree EMST.
+    # Precomputed square and condensed matrices + dual-tree MST.
     sq = np.linalg.norm(pts[:, None, :] - pts[None, :, :], axis=2)
     pre_sq = GreedyTree.from_precomputed(sq, layout="veb")
     pre_sq.verify_invariants()
@@ -92,7 +92,7 @@ def test_greedy_tree_non_euclidean_precomputed_and_kdtree_veb() -> None:
     tri_u = sq[np.triu_indices(pts.shape[0], k=1)]
     pre_cond = GreedyTree.from_precomputed(tri_u)
     pre_cond.verify_invariants()
-    assert emst(pre_sq).total_weight == pytest.approx(prim_emst(sq, precomputed=True).total_weight)
+    assert mst(pre_sq).total_weight == pytest.approx(prim_mst(sq, precomputed=True).total_weight)
 
     # KdTree vEB/BFS compaction produces bit-identical results to DFS.
     kd_dfs = KdTree(pts, leaf_size=4, layout="dfs")

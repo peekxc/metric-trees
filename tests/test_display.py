@@ -10,22 +10,22 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from metric_trees import (
+from spatial_trees import (
     BTree,
     CoverTree,
-    EmstResult,
     GreedyTree,
     IntervalTree,
     KdTree,
+    MstResult,
     QuadTree,
     RadiusGraph,
     SegmentTree,
     dual_radius_graph,
-    emst,
+    mst,
     to_html,
     to_svg,
 )
-from metric_trees.display import register_ipython_display
+from spatial_trees.display import register_ipython_display
 
 
 class _StubHtmlFormatter:
@@ -66,7 +66,7 @@ def test_kdtree_svg_and_html_well_formed() -> None:
         assert "viewBox" in root.attrib
 
         frag = to_html(tree)
-        assert frag.startswith('<div class="metric-trees-display">')
+        assert frag.startswith('<div class="spatial-trees-display">')
         assert "<svg " in frag
 
     with pytest.raises(ValueError):
@@ -112,7 +112,7 @@ def test_quadtree_svg_well_formed() -> None:
         assert "<svg " in to_html(tree)
 
 
-def test_emst_and_radius_graph_svg_well_formed() -> None:
+def test_mst_and_radius_graph_svg_well_formed() -> None:
     rng = np.random.default_rng(19)
     pts2 = rng.normal(size=(35, 2))
     pts3 = rng.normal(size=(25, 3))
@@ -120,9 +120,9 @@ def test_emst_and_radius_graph_svg_well_formed() -> None:
     tree3 = KdTree(pts3, leaf_size=4)
 
     renderables = (
-        emst(pts2, leaf_size=4),
-        emst(pts3, leaf_size=4),
-        emst(np.zeros((0, 2))),
+        mst(pts2, leaf_size=4),
+        mst(pts3, leaf_size=4),
+        mst(np.zeros((0, 2))),
         dual_radius_graph(tree2, radius=0.9, exclude_self=True),
         dual_radius_graph(tree3, radius=1.2),
         tree2.query_radius(np.zeros((0, 2)), radius=1.0),
@@ -154,7 +154,7 @@ def test_register_ipython_display_detects_active_shell() -> None:
         assert SegmentTree in html_fmt.registered
         assert IntervalTree in html_fmt.registered
         assert BTree in html_fmt.registered
-        assert EmstResult in html_fmt.registered
+        assert MstResult in html_fmt.registered
         assert RadiusGraph in html_fmt.registered
         sample = KdTree([[0.0, 0.0], [1.0, 1.0]], leaf_size=1)
         rendered = html_fmt.registered[KdTree](sample)
@@ -172,6 +172,15 @@ def test_segment_interval_and_btree_svg_well_formed() -> None:
         SegmentTree([], op="sum"),
         SegmentTree([3.0, -1.0, 5.0, 2.0, 8.0, 1.0, -4.0, 6.0], op="sum"),
         SegmentTree(rng.normal(size=100), op="min"),
+        SegmentTree.from_endpoints([1.0, 3.0, 5.0, 8.0]),
+        SegmentTree.from_intervals(
+            [[1.0, 3.0], [3.0, 5.0], [3.0, 3.0], [6.0, 8.0]],
+            closed="both",
+        ),
+        SegmentTree.from_intervals(
+            [[0.0, 2.0], [1.0, 4.0], [2.0, 6.0]],
+            closed="left",
+        ),
         IntervalTree(np.zeros((0, 2))),
         IntervalTree(
             [[0.0, 2.0], [1.0, 4.0], [3.0, 3.0], [3.5, 6.0]],

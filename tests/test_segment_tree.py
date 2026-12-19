@@ -7,8 +7,8 @@ import math
 import numpy as np
 import pytest
 
-from metric_trees import IntervalTree, SegmentTree
-from metric_trees.types import SegmentOpName
+from spatial_trees import IntervalTree, SegmentTree, union_area_2d, union_perimeter_2d
+from spatial_trees.types import BoundaryName, SegmentOpName
 
 
 def test_segment_tree_all_ops_and_lazy_updates_match_numpy_oracle() -> None:
@@ -66,8 +66,10 @@ def test_segment_tree_all_ops_and_lazy_updates_match_numpy_oracle() -> None:
             qs = np.column_stack(
                 (np.minimum(qs[:, 0], qs[:, 1]), np.maximum(qs[:, 0], qs[:, 1]) + 1)
             )
-            b_vals = seg.query_batch(qs)
-            b_vals2, b_idxs = seg.query_batch_arg(qs)
+            b_vals = seg.query(qs)
+            assert isinstance(b_vals, np.ndarray)
+            b_vals2, b_idxs = seg.query_arg(qs)
+            assert isinstance(b_vals2, np.ndarray) and isinstance(b_idxs, np.ndarray)
             assert np.allclose(b_vals, b_vals2, atol=1e-12)
             for row_i, (lo, hi) in enumerate(qs):
                 v, idx = seg.query_arg(int(lo), int(hi))
@@ -90,7 +92,9 @@ def test_interval_tree_stabbing_overlap_and_point_membership() -> None:
 
     mids = 0.5 * (intervals[:, 0] + intervals[:, 1])
     probes = np.concatenate(([-20.0, 25.0], intervals[:, 0], intervals[:, 1], mids))
-    indptr, indices = tree.stab_batch(probes)
+    stab_res = tree.stab(probes)
+    assert isinstance(stab_res, tuple)
+    indptr, indices = stab_res
     for pi, x in enumerate(probes):
         got = tree.stab(float(x))
         batch_row = indices[int(indptr[pi]) : int(indptr[pi + 1])]
@@ -127,7 +131,8 @@ def test_segment_and_interval_degeneracies_and_validation() -> None:
 
     empty_iv = IntervalTree(np.zeros((0, 2)))
     assert len(empty_iv) == 0
-    assert empty_iv.stab(0.0).size == 0
+    empty_stab = empty_iv.stab(0.0)
+    assert isinstance(empty_stab, np.ndarray) and empty_stab.size == 0
     assert empty_iv.query_overlap(0.0, 1.0).size == 0
 
     invalid_calls = (
@@ -146,3 +151,147 @@ def test_segment_and_interval_degeneracies_and_validation() -> None:
     for fn in invalid_calls:
         with pytest.raises((ValueError, IndexError)):
             fn()
+
+
+def _in_interval(x: float, lo: float, hi: float, closed: BoundaryName) -> bool:
+    if closed == "both":
+        return lo <= x <= hi
+    if closed == "left":
+        return lo <= x < hi
+    if closed == "right":
+        return lo < x <= hi
+    return lo < x < hi
+
+
+def _stab_oracle(
+    x: float,
+    ivs: np.ndarray,
+    active: list[bool],
+    closed: BoundaryName,
+) -> list[int]:
+    return [
+        i
+        for i in range(len(ivs))
+        if active[i] and _in_interval(x, float(ivs[i, 0]), float(ivs[i, 1]), closed)
+    ]
+
+
+def test_segment_tree_elementary_intervals_boundaries_and_semidynamic_oracle() -> None:
+    rng = np.random.default_rng(2026)
+    boundaries: tuple[BoundaryName, ...] = ("both", "left", "right", "neither")
+    grid_pts = np.round(rng.integers(-6, 7, size=(24, 2)).astype(np.float64), 1)
+    lo_col = np.minimum(grid_pts[:, 0], grid_pts[:, 1])
+    hi_col = np.maximum(grid_pts[:, 0], grid_pts[:, 1])
+    ivs = np.column_stack((lo_col, hi_col))
+    ivs[0] = [1.0, 1.0]  # explicit degenerate point interval
+
+    for closed in boundaries:
+        seg = SegmentTree.from_intervals(ivs, closed=closed, op="sum")
+        eps = seg.endpoints
+        assert len(seg) == 2 * len(eps) - 1
+        assert seg.n_intervals == len(ivs)
+
+        # Build test probes: all endpoints, all gap midpoints, and outside bounds.
+        mids = 0.5 * (eps[:-1] + eps[1:])
+        probes = np.concatenate(([eps[0] - 1.0, eps[-1] + 1.0], eps, mids))
+
+        active = [True] * len(ivs)
+        for step in range(4):
+            indptr, flat_ids = seg.stab(probes)
+            batch_counts = seg.stab_count(probes)
+            assert isinstance(batch_counts, np.ndarray)
+            for pi, x in enumerate(probes):
+                xf = float(x)
+                exp = _stab_oracle(xf, ivs, active, closed)
+                got = seg.stab(xf)
+                assert isinstance(got, np.ndarray)
+                assert got.tolist() == exp
+                assert flat_ids[int(indptr[pi]) : int(indptr[pi + 1])].tolist() == exp
+                assert seg.stab_count(xf) == pytest.approx(float(len(exp)), abs=1e-12)
+                assert float(batch_counts[pi]) == pytest.approx(float(len(exp)), abs=1e-12)
+
+            # Exact measure over full domain and unaligned sub-window [a, b].
+            oracle_meas = 0.0
+            for j in range(len(eps) - 1):
+                mid = 0.5 * float(eps[j] + eps[j + 1])
+                if _stab_oracle(mid, ivs, active, closed):
+                    oracle_meas += float(eps[j + 1] - eps[j])
+            assert seg.measure() == pytest.approx(oracle_meas, abs=1e-11)
+
+            wlo, whi = -3.25, 3.75
+            oracle_sub = 0.0
+            for j in range(len(eps) - 1):
+                a, b = max(wlo, float(eps[j])), min(whi, float(eps[j + 1]))
+                if a < b and _stab_oracle(0.5 * (a + b), ivs, active, closed):
+                    oracle_sub += b - a
+            assert seg.measure(wlo, whi) == pytest.approx(oracle_sub, abs=1e-11)
+
+            # Connected components on the 2m - 1 elementary partition.
+            elem_cov: list[bool] = []
+            for j in range(len(eps)):
+                elem_cov.append(bool(_stab_oracle(float(eps[j]), ivs, active, closed)))
+                if j + 1 < len(eps):
+                    mid = 0.5 * float(eps[j] + eps[j + 1])
+                    elem_cov.append(bool(_stab_oracle(mid, ivs, active, closed)))
+            starts = [c and (idx == 0 or not elem_cov[idx - 1]) for idx, c in enumerate(elem_cov)]
+            assert seg.n_components() == sum(starts)
+
+            # Delete a subset of intervals semi-dynamically.
+            for rm_id in range(step * 4, min(len(ivs), (step + 1) * 4)):
+                assert seg.remove(rm_id) is True
+                assert seg.remove(rm_id) is False
+                active[rm_id] = False
+
+
+def test_segment_tree_coord_lazy_tree_descent_and_klee_2d() -> None:
+    # Coordinate-addressed lazy updates + weighted integral + measure under range_assign.
+    seg = SegmentTree.from_endpoints([0.0, 2.0, 5.0, 9.0], op="sum")
+    seg.range_add_interval(0.0, 5.0, 3.0, closed="left")
+    assert seg.query_interval(0.0, 5.0) == pytest.approx(15.0, abs=1e-12)
+    assert seg.query_interval(1.0, 4.0) == pytest.approx(9.0, abs=1e-12)
+    assert seg.measure() == pytest.approx(5.0, abs=1e-12)
+
+    seg.range_assign_interval(2.0, 9.0, 2.0, closed="both")
+    assert seg.value_at(2.0) == pytest.approx(2.0, abs=1e-12)
+    assert seg.query_interval(0.0, 9.0) == pytest.approx(3.0 * 2.0 + 2.0 * 7.0, abs=1e-12)
+    assert seg.measure() == pytest.approx(9.0, abs=1e-12)
+    seg.range_assign_interval(2.0, 5.0, 0.0, closed="neither")
+    assert seg.measure() == pytest.approx(6.0, abs=1e-12)
+
+    # Tree-descent O(log n) search against naive scan.
+    vals = np.array([2.0, 1.0, 5.0, 3.0, 8.0, 0.0, 4.0], dtype=np.float64)
+    arr_seg = SegmentTree(vals, op="sum")
+    assert arr_seg.find_first_ge(0, 7, 5.0) == 2
+    assert arr_seg.find_first_ge(3, 7, 5.0) == 4
+    assert arr_seg.find_first_ge(5, 7, 5.0) is None
+    assert arr_seg.prefix_lower_bound(0.0) == 0
+    assert arr_seg.prefix_lower_bound(2.5) == 1
+    assert arr_seg.prefix_lower_bound(8.0) == 2
+    assert arr_seg.prefix_lower_bound(24.0) is None
+
+    # Klee 2D union area & perimeter vs exact coordinate-grid oracle on random integer rects.
+    rng = np.random.default_rng(77)
+    for trial in range(8):
+        n_rects = 12 + trial * 3
+        x0 = rng.integers(0, 12, size=n_rects)
+        y0 = rng.integers(0, 10, size=n_rects)
+        x1 = x0 + rng.integers(0, 5, size=n_rects)  # includes degenerate zero-width
+        y1 = y0 + rng.integers(0, 5, size=n_rects)
+        rects = np.column_stack((x0, y0, x1, y1)).astype(np.float64)
+
+        grid = np.zeros((17, 15), dtype=bool)
+        for rx0, ry0, rx1, ry1 in zip(x0, y0, x1, y1, strict=True):
+            if rx0 < rx1 and ry0 < ry1:
+                grid[rx0:rx1, ry0:ry1] = True
+        oracle_area = float(np.sum(grid))
+        # Count unit boundary edges between occupied and unoccupied cells.
+        padded = np.pad(grid, 1, constant_values=False)
+        horiz = np.sum(padded[:, 1:] != padded[:, :-1])
+        vert = np.sum(padded[1:, :] != padded[:-1, :])
+        oracle_perim = float(horiz + vert)
+
+        assert union_area_2d(rects) == pytest.approx(oracle_area, abs=1e-11)
+        assert union_perimeter_2d(rects) == pytest.approx(oracle_perim, abs=1e-11)
+
+    assert union_area_2d(np.zeros((0, 4))) == 0.0
+    assert union_perimeter_2d(np.zeros((0, 4))) == 0.0
